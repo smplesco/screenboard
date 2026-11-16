@@ -2,8 +2,8 @@
 
 Screenboard is a drawing board that runs entirely in your browser. It has no
 accounts and no server of its own. Boards live on your device (in files you
-save and in your browser's storage), and live sessions connect people's
-browsers directly to each other.
+save, in a folder you choose, and in your browser's storage), and live sessions
+connect people's browsers directly to each other.
 
 ## Supported Versions
 
@@ -46,14 +46,18 @@ Please give me a reasonable chance to fix a problem before sharing it publicly.
 
 Things I especially want to hear about:
 
-- A `.screenboard` file, pasted content or dropped file that runs code, reads
-  data it shouldn't, or makes the app contact another website when opened.
+- A `.screenboard` file, library backup (`.screenboard-backup`), pasted content,
+  dropped file or file shared from another app that runs code, reads data it
+  shouldn't, or makes the app contact another website when opened.
 - Anything a person in a live session can send that runs code on someone
   else's screen, gets around watch-only mode, pausing, pinned items or removal,
   or lets them draw after the host has made new links.
 - Exported files (SVG, PDF, PNG, board files) that carry hidden scripts or
   personal data.
-- Problems with how boards are kept in your browser's storage.
+- Problems with how boards are kept in your browser's storage, in a library
+  folder, or written back to a file you saved.
+- A way around the content security policy or the library hash checks described
+  under "Third-party code".
 
 ## How live sessions work (security model)
 
@@ -78,10 +82,47 @@ Things I especially want to hear about:
 - **Nothing is stored online.** When a session ends, each person keeps their
   own copy of the board on their device. Nothing is kept on a server.
 
+## Your library and files (what stays on your device)
+
+- **The library.** Every board you work on is kept in this browser's storage
+  (IndexedDB) on this device: the board itself, small preview pictures, the
+  words on it (so search works), and a few earlier versions. None of it is
+  uploaded. Turning off "Keep my boards in this browser" in Settings stops it.
+  Boards in the trash are removed for good after 30 days.
+- **Backups.** "Back up everything" downloads the whole library as one file to
+  your device. Restoring a backup only reads the file you pick.
+- **Saving to a file.** In browsers that support it, Ctrl+S writes back to the
+  file you chose, and Screenboard remembers that one file so it can save there
+  again. The browser asks before the first write.
+- **Library folder.** If you choose a folder, Screenboard reads and writes
+  `.screenboard` files in that folder only. If the folder is inside a sync
+  service such as OneDrive or Google Drive, that service copies the files under
+  its own terms. Screenboard itself still sends nothing.
+- **Sharing to Screenboard.** On Android, a picture or PDF shared to the
+  installed app is held in the browser's cache on your device until the app
+  opens it, then removed.
+
+## Things Screenboard asks the browser for
+
+Each of these only happens when you use the feature, and the browser asks you
+first where it normally would. Nothing below is sent anywhere by Screenboard.
+
+- **Camera** for the camera bubble. The video stays on your screen. It is
+  included in a recording only if you record while the bubble is showing.
+- **Microphone** for recordings with sound.
+- **A window or screen** for "Grab a window", which takes one still picture and
+  then stops capturing straight away.
+- **Clipboard** to copy a board or selection as a picture, and to paste.
+- **Files and folders** as described above.
+- **A separate small window** for presenter notes. Notes are saved in the board
+  file, and are not sent to people in a live session.
+- **Keeping the screen awake** while recording, presenting or in a session.
+
 ## Out of scope
 
 - Availability of third-party services (the PeerJS matchmaking and relay
-  servers, and the CDNs that serve libraries).
+  servers, the CDNs that serve libraries, and any sync service you put a
+  library folder in).
 - People you've given a link to doing what the link allows, such as drawing
   something unwanted with a "Can draw" link. The host can switch them to watch
   only, erase their drawings or remove them.
@@ -93,7 +134,18 @@ Things I especially want to hear about:
 ## Third-party code
 
 Screenboard loads a few libraries on demand from public CDNs: MathJax (math
-rendering, from jsDelivr), PeerJS (live sessions, from unpkg), and jsPDF, JSZip
-and PDF.js (exporting, zipping and opening PDFs, from cdnjs). Vulnerabilities in
-those libraries should be reported to their own projects, but let me know too
-if one affects Screenboard.
+rendering), jsPDF, JSZip and PDF.js (exporting, zipping and opening PDFs), all
+from jsDelivr, and PeerJS (live sessions) from unpkg.
+
+- **Pinned by hash.** Each library, including the PDF reader's background
+  worker, is tied to the SHA-384 hash of the exact file Screenboard was tested
+  with. If a CDN ever served something different, the browser refuses to run it
+  and the feature reports that it couldn't load.
+- **Content security policy.** The page only allows scripts from itself,
+  jsDelivr and unpkg, and only allows network connections to those two CDNs and
+  the PeerJS matchmaking server (0.peerjs.com). Plugins, forms posting to other
+  sites and changed base addresses are blocked. Live-session traffic between
+  browsers (WebRTC) is separate from this and is described above.
+
+Vulnerabilities in those libraries should be reported to their own projects,
+but let me know too if one affects Screenboard.
