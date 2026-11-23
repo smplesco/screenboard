@@ -1,5 +1,5 @@
 /* Bump CACHE when you change index.html, or visitors keep the old copy. */
-const CACHE = 'screenboard-v16';
+const CACHE = 'screenboard-v17';
 const SHARED = 'screenboard-shared';   // files shared to Screenboard from another app wait here for the page
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
                 './icon-192.png', './icon-512.png', './icon-maskable.png'];

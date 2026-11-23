@@ -541,6 +541,8 @@
   #ctxMenu{z-index:36;width:212px}
 
   /* ---- full-screen sheets: home, all boards, what's new ---- */
+  #movedBar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;width:max-content;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:12px;font-size:13px;max-width:calc(100% - 24px);flex-wrap:wrap}
+  #movedBar span{color:var(--fg)} #movedBar b{font-weight:600} #movedBar a.btn{text-decoration:none;display:inline-flex;align-items:center}
   #home{position:fixed;inset:0;z-index:28;display:none;overflow:auto;background:#0e0f12;-webkit-user-select:none;user-select:none}
   #home.show{display:block}
   .hm-wrap{max-width:1120px;margin:0 auto;padding:26px 28px 44px}
@@ -8108,12 +8110,16 @@ async function openHistory(id){
 }
 
 /* ---- backup: the whole library in one file ---- */
-async function libBackup(){
+async function libBackupData(){
   if(DOC.id && editCount!==AUTO.saved){ try{ await libSave(true); AUTO.saved = editCount; }catch(e){} }
   const boards = [];
   for(const e of LIBR.list){ let data = null; try{ data = await kvGet('doc:' + e.id); }catch(err){} if(data) boards.push({entry:Object.assign({}, e, {vers:[], file:undefined, fileT:undefined}), data}); }
+  return {app:'screenboard-library', v:1, t:Date.now(), boards};
+}
+async function libBackup(){
+  const d = await libBackupData(), boards = d.boards;
   if(!boards.length){ toast('Nothing to back up yet.'); return; }
-  download(new Blob([JSON.stringify({app:'screenboard-library', v:1, t:Date.now(), boards})], {type:'application/json'}), `Screenboard library ${stamp().slice(0,10)}.screenboard-backup`);
+  download(new Blob([JSON.stringify(d)], {type:'application/json'}), `Screenboard library ${stamp().slice(0,10)}.screenboard-backup`);
   lsSet('sb-backup', String(Date.now()));
   toast(boards.length===1 ? 'Backed up 1 board' : `Backed up ${boards.length} boards`);
   if(homeOpen()) renderHome();
@@ -9323,10 +9329,48 @@ async function takeShared(){
 }
 const cleanUrl = ()=>{ try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){} };
 
+/* ---- Screenboard has moved to https://latexmodeler.app/board/ (it's the board mode of LaTeX Modeler now) ----
+   Boards saved in this browser belong to this address, so they're handed over: this page opens the new one,
+   waits for it to say it's ready, and posts it the library backup. Only that exact origin is talked to. */
+const NEW_SITE = 'https://latexmodeler.app', NEW_BOARD = NEW_SITE + '/board/';
+const goNew = ()=> location.replace(NEW_BOARD + location.search + location.hash);
+function moveBoards(){
+  const w = window.open(NEW_BOARD + '?migrate=1', '_blank');
+  if(!w){ toast('Your browser blocked the new window. Saving a backup instead: open it at latexmodeler.app/board.'); libBackup(); return; }
+  let backup = libBackupData(), sent = false;
+  const onMsg = async ev=>{
+    if(ev.origin!==NEW_SITE || ev.source!==w || !ev.data) return;
+    if(ev.data.type==='sb-move-ready' && !sent){ sent = true; try{ w.postMessage({type:'sb-move', backup:await backup}, NEW_SITE); }catch(e){ sent = false; } }
+    else if(ev.data.type==='sb-moved'){
+      window.removeEventListener('message', onMsg);
+      if(ev.data.n >= 0){ lsSet('sb-moved', String(Date.now())); movedNote(true); }
+      else { toast("The new address couldn't read your boards. Saving a backup instead."); libBackup(); }
+    }
+  };
+  window.addEventListener('message', onMsg);
+}
+function movedNote(done){
+  let el = $('movedBar');
+  if(!el){
+    el = document.createElement('div'); el.id = 'movedBar'; el.className = 'chrome surface'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.innerHTML = done
+    ? '<span><b>Your boards are moved.</b> Screenboard lives at latexmodeler.app/board now.</span><a class="btn primary" href="' + NEW_BOARD + '">Go there</a>'
+    : '<span><b>Screenboard has moved</b> to latexmodeler.app/board, as part of LaTeX Modeler.</span><button class="btn primary" id="mvGo" type="button">Move my boards</button><button class="btn" id="mvFile" type="button">Save a backup</button>';
+  const go = $('mvGo'), file = $('mvFile');
+  if(go) go.onclick = moveBoards;
+  if(file) file.onclick = ()=> libBackup();
+}
+
 /* ---- where Screenboard opens: Home, a new board, or the last board ---- */
 (async ()=>{
   await LIBR.ready;
   const q = new URLSearchParams(location.search), returning = !!localStorage.getItem('sb-prefs') || LIBR.list.length > 0;
+  // the move: invite links, people with nothing saved here, and anyone who already moved go straight to the new address
+  const kept = LIBR.list.length > 0;
+  if(/^#live=/.test(location.hash) || !kept || lsGet('sb-moved')){ if(!q.has('shared')){ goNew(); return; } }
+  movedNote(false); lsSet('sb-news', NEWS_ID);   // the move note replaces What's new
   if(lsGet('sb-news')!==NEWS_ID){ lsSet('sb-news', NEWS_ID); if(returning && !/^#live=/.test(location.hash)) showNews(); }
   if(q.has('shared')){ cleanUrl(); takeShared(); return; }
   if(q.get('new')){ if(THEMES[q.get('new')]){ setTheme(q.get('new')); syncSurfacePop(); } cleanUrl(); return; }
