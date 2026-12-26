@@ -1,0 +1,12 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "env": {
+    "GIT_AUTHOR_NAME": "Simon",
+    "GIT_AUTHOR_EMAIL": "81206873+smplesco@users.noreply.github.com",
+    "GIT_COMMITTER_NAME": "Simon",
+    "GIT_COMMITTER_EMAIL": "81206873+smplesco@users.noreply.github.com"
+  }
+}
